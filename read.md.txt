@@ -1,0 +1,57 @@
+🎯 PomoFlow - Aplikasi Pomodoro Timer Modern
+PomoFlow adalah aplikasi Pomodoro Timer (番茄工作法計時器) berbasis web yang dirancang dengan antarmuka modern, interaktif, dan minimalis. Aplikasi ini menggabungkan teknik manajemen waktu Pomodoro klasik dengan fitur pelacakan tugas harian (To-Do List) serta statistik fokus yang langsung disimpan secara lokal di browser Anda.
+✨ Fitur Unggulan
+1. ⏱️ Tiga Mode Fokus Utama
+Pomodoro (25 Menit): Sesi fokus utama untuk menyelesaikan tugas Anda tanpa gangguan.
+Short Break (5 Menit): Istirahat pendek untuk meregangkan otot dan mengistirahatkan mata.
+Long Break (15 Menit): Istirahat panjang yang disarankan setelah menyelesaikan 4 sesi Pomodoro berturut-turut.
+2. 📝 Manajemen Tugas Terintegrasi (To-Do List)
+Tambah, hapus, dan tandai tugas yang telah selesai langsung di panel kanan.
+Target Fokus: Pilih salah satu tugas aktif sebagai target fokus utama Anda saat ini.
+Penghitung Sesi Pomodoro: Melacak berapa banyak sesi fokus (tomato) yang berhasil diselesaikan untuk setiap tugas tertentu.
+3. 🔔 Audio Sintetis Tanpa Dependensi Eksternal
+Menggunakan Web Audio API untuk menghasilkan efek suara alarm yang disintesis secara dinamis langsung oleh browser.
+Pilihan Nada Alarm: Digital Alarm, Crystal Bell, Zen Gong, dan Birds Chirping.
+Efek Detak Jam (Tick-Tock): Suara detik jam yang halus untuk membantu Anda tetap dalam mode deep focus (dapat dinonaktifkan di pengaturan).
+4. 📊 Statistik Fokus Real-Time
+Mencatat total akumulasi waktu fokus (dalam menit) dan jumlah sesi Pomodoro yang telah berhasil diselesaikan.
+Grafik tren fokus mingguan interaktif yang diperbarui secara otomatis.
+Opsi untuk menyetel ulang semua data statistik.
+5. 🎨 Kustomisasi Tema Visual & Bahasa
+Empat Pilihan Warna Tema: Sunset Red (烈日紅), Deep Blue (深海藍), Forest Green (森林綠), dan Cozy Amber (暖秋金) lengkap dengan efek pendaran cahaya (glow effect).
+Dukungan Multi-bahasa: Beralih dengan mudah antara Bahasa Indonesia, 繁體中文 (Tradisional), dan English hanya dengan satu ketukan.
+🛠️ Arsitektur & Teknologi
+Aplikasi ini dibangun menggunakan arsitektur Single File Application (SFA) yang tangguh dan ringan tanpa memerlukan proses kompilasi (build step):
+Komponen
+Teknologi
+Keterangan
+Kerangka Kerja UI
+HTML5 & Tailwind CSS
+Tata letak yang responsif di HP, tablet, maupun desktop menggunakan utilitas kelas modern.
+Ikonografi
+Lucide Icons
+Ikon vektor SVG yang tajam, ringan, dan konsisten di seluruh aplikasi.
+Manajemen Audio
+Web Audio API
+Sintesis audio real-time menggunakan osilator (oscillators) untuk menghasilkan suara alarm dan detak jam.
+Penyimpanan Data
+LocalStorage
+Menyimpan pengaturan durasi, tema, daftar tugas, dan statistik secara lokal di browser pengguna.
+
+🚀 Panduan Penggunaan
+Memulai Sesi Fokus:
+(Opsional) Tulis tugas baru di input teks 今日工作清單 (Daftar Tugas) lalu tekan ikon +.
+Klik tombol target (ikon bidikan sasaran) di sebelah tugas untuk menjadikannya sebagai fokus aktif Anda.
+Pilih mode timer di bagian atas (Pomodoro/Short Break/Long Break).
+Klik tombol Mulai Fokus (Start Focus) untuk memulai hitung mundur.
+Jika ingin membatalkan atau mengulang, tekan tombol Reset (ikon panah melingkar). Anda juga bisa melewati sesi berjalan dengan tombol Skip (ikon panah ganda).
+Mengubah Durasi & Pengaturan:
+Klik ikon Gigi Roda (Settings) di pojok kanan atas.
+Sesuaikan durasi menit untuk masing-masing sesi sesuai dengan ritme kerja Anda (misal: Pomodoro 50 menit, istirahat 10 menit).
+Aktifkan opsi otomatisasi seperti Mulai Otomatis Istirahat setelah sesi fokus berakhir.
+Pilih efek nada alarm yang Anda sukai, lalu klik Simpan.
+💡 Tips Memaksimalkan Teknik Pomodoro
+Untuk mendapatkan hasil produktivitas terbaik dengan PomoFlow:
+Satu Tugas Sekali Waktu: Fokuslah hanya pada tugas aktif yang sudah Anda pilih. Jangan berpindah tugas sebelum bel berbunyi.
+Hargai Waktu Istirahat: Saat waktu istirahat tiba, benar-benar menjauhlah dari layar kerja Anda. Lakukan peregangan ringan atau minum air putih.
+Evaluasi Statistik Anda: Di akhir hari, buka panel statistik (ikon grafik) untuk melihat seberapa produktif hari Anda dan jadikan motivasi untuk esok hari!
