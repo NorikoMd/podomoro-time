@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>番茄鐘專注計時器 | Pomodoro Focus Timer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 隱藏滾動條但保持功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 進度條環形過渡動畫 */
+        circle {
+            transition: stroke-dashoffset 0.3s ease;
+        }
+    </style>
+</head>
+<body class="h-full bg-slate-950 text-slate-100 font-sans transition-colors duration-500 ease-in-out">
+
+    <!-- 背景漸變光暈效果 -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div id="bg-glow-1" class="absolute -top-[40%] -left-[20%] w-[80%] h-[80%] rounded-full bg-rose-500/10 blur-[120px] transition-all duration-1000"></div>
+        <div id="bg-glow-2" class="absolute -bottom-[40%] -right-[20%] w-[80%] h-[80%] rounded-full bg-orange-500/5 blur-[120px] transition-all duration-1000"></div>
+    </div>
+
+    <div class="relative z-10 min-h-full flex flex-col justify-between p-4 md:p-6 max-w-5xl mx-auto">
+        
+        <!-- 頂部導航欄 (Header) -->
+        <header class="flex items-center justify-between py-2 border-b border-slate-800/60 mb-6">
+            <div class="flex items-center gap-2.5">
+                <div id="logo-icon-container" class="p-2 bg-rose-500/20 text-rose-400 rounded-xl transition-all duration-500">
+                    <i data-lucide="timer" class="w-6 h-6 animate-pulse-slow"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">PomoFlow</h1>
+                    <p class="text-[10px] text-slate-400 font-medium tracking-wider uppercase" id="subtitle-txt">專注與時間管理</p>
+                </div>
+            </div>
+
+            <!-- 控制按鈕組 (Language, Stats, Settings) -->
+            <div class="flex items-center gap-2">
+                <!-- 語言切換器 -->
+                <div class="relative">
+                    <button id="lang-btn" class="flex items-center gap-1.5 px-3 py-2 bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 rounded-xl text-xs font-semibold transition-all">
+                        <i data-lucide="languages" class="w-4 h-4 text-slate-400"></i>
+                        <span id="current-lang">繁體中文</span>
+                    </button>
+                    <!-- 語言下拉選單 -->
+                    <div id="lang-menu" class="hidden absolute right-0 mt-2 w-36 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-1.5 z-50">
+                        <button onclick="setLanguage('zh')" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-slate-800 transition-colors">繁體中文</button>
+                        <button onclick="setLanguage('id')" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-slate-800 transition-colors">Bahasa Indonesia</button>
+                        <button onclick="setLanguage('en')" class="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-slate-800 transition-colors">English</button>
+                    </div>
+                </div>
+
+                <!-- 統計按鈕 -->
+                <button onclick="toggleModal('stats-modal')" class="p-2.5 bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 rounded-xl transition-all" title="專注數據統計">
+                    <i data-lucide="bar-chart-3" class="w-4.5 h-4.5 text-slate-300"></i>
+                </button>
+
+                <!-- 設定按鈕 -->
+                <button onclick="toggleModal('settings-modal')" class="p-2.5 bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 rounded-xl transition-all" title="計時器設定">
+                    <i data-lucide="settings" class="w-4.5 h-4.5 text-slate-300"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- 主體內容區 (Main Layout) -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start my-auto">
+            
+            <!-- 左側：計時器主體 (Timer Panel) -->
+            <section class="lg:col-span-7 flex flex-col items-center justify-center bg-slate-900/40 border border-slate-800/50 rounded-3xl p-6 md:p-8 backdrop-blur-md">
+                
+                <!-- 計時模式切換按鈕 (Tab Switchers) -->
+                <div class="flex p-1.5 bg-slate-950/80 border border-slate-800/80 rounded-2xl w-full max-w-md justify-between mb-8">
+                    <button onclick="switchMode('pomodoro')" id="btn-pomodoro" class="flex-1 py-2.5 text-xs md:text-sm font-semibold rounded-xl transition-all duration-300 bg-rose-500 text-white shadow-lg shadow-rose-500/20">
+                        番茄鐘
+                    </button>
+                    <button onclick="switchMode('shortBreak')" id="btn-shortBreak" class="flex-1 py-2.5 text-xs md:text-sm font-semibold rounded-xl text-slate-400 hover:text-white transition-all duration-300">
+                        短暫休息
+                    </button>
+                    <button onclick="switchMode('longBreak')" id="btn-longBreak" class="flex-1 py-2.5 text-xs md:text-sm font-semibold rounded-xl text-slate-400 hover:text-white transition-all duration-300">
+                        長時間休息
+                    </button>
+                </div>
+
+                <!-- 圓形倒數計時器 (Circular Progress Timer) -->
+                <div class="relative flex items-center justify-center w-64 h-64 md:w-72 md:h-72 my-2">
+                    <!-- SVG 環形進度條 -->
+                    <svg class="absolute inset-0 w-full h-full transform -rotate-90">
+                        <!-- 底色軌道線 -->
+                        <circle cx="50%" cy="50%" r="120" stroke="currentColor" stroke-width="6" class="text-slate-800/50" fill="transparent" />
+                        <!-- 動態進度條 -->
+                        <circle id="progress-bar" cx="50%" cy="50%" r="120" stroke="currentColor" stroke-width="8" stroke-dasharray="753.98" stroke-dashoffset="0" stroke-linecap="round" class="text-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.3)] transition-all duration-500" fill="transparent" />
+                    </svg>
+
+                    <!-- 計時數字與狀態 -->
+                    <div class="relative flex flex-col items-center justify-center text-center z-10">
+                        <span id="timer-display" class="text-5xl md:text-6xl font-extrabold tracking-tighter tabular-nums text-white">25:00</span>
+                        <span id="timer-status-text" class="text-[11px] md:text-xs font-semibold tracking-widest uppercase text-rose-400 mt-2">保持專注</span>
+                        
+                        <!-- 當前任務快速預覽 -->
+                        <div id="active-task-display" class="max-w-[180px] truncate text-[11px] text-slate-400 bg-slate-950/60 px-2.5 py-1 rounded-full border border-slate-800/50 mt-3 hidden">
+                            <span class="text-slate-500">當前任務：</span><span id="active-task-name">無</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 播放控制按鈕組 (Timer Controls) -->
+                <div class="flex items-center gap-4 mt-8">
+                    <!-- 重置按鈕 -->
+                    <button id="reset-btn" onclick="resetTimer()" class="p-3.5 bg-slate-950/60 hover:bg-slate-800/80 border border-slate-800 text-slate-300 rounded-2xl transition-all" title="重設計時器">
+                        <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                    </button>
+
+                    <!-- 開始/暫停主按鈕 -->
+                    <button id="start-btn" onclick="toggleTimer()" class="px-8 py-4 bg-rose-500 hover:bg-rose-400 text-white font-bold rounded-2xl shadow-xl shadow-rose-500/20 flex items-center gap-3 transition-all transform hover:-translate-y-0.5 active:translate-y-0">
+                        <i data-lucide="play" id="start-icon" class="w-5 h-5 fill-current"></i>
+                        <span id="start-text">開始專注</span>
+                    </button>
+
+                    <!-- 跳過當前階段按鈕 -->
+                    <button id="skip-btn" onclick="skipTimer()" class="p-3.5 bg-slate-950/60 hover:bg-slate-800/80 border border-slate-800 text-slate-300 rounded-2xl transition-all" title="跳過此階段">
+                        <i data-lucide="skip-forward" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+            </section>
+
+            <!-- 右側：任務清單 (Task Manager) -->
+            <section class="lg:col-span-5 flex flex-col h-full min-h-[420px] bg-slate-900/40 border border-slate-800/50 rounded-3xl p-6 backdrop-blur-md">
+                <div class="flex items-center justify-between mb-4 border-b border-slate-800/60 pb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="list-todo" class="w-5 h-5 text-rose-400"></i>
+                        <h2 class="text-md font-bold text-white" id="tasks-title-txt">今日工作清單</h2>
+                    </div>
+                    <!-- 快速清除已完成任務按鈕 -->
+                    <button onclick="clearCompletedTasks()" class="text-[11px] text-slate-500 hover:text-slate-300 transition-colors" id="clear-completed-txt">
+                        清除已完成
+                    </button>
+                </div>
+
+                <!-- 任務輸入框 -->
+                <form id="task-form" onsubmit="addTask(event)" class="mb-4">
+                    <div class="flex gap-2">
+                        <input type="text" id="task-input" placeholder="新增一個需要專注的任務..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs md:text-sm focus:outline-none focus:border-rose-500/50 text-slate-200 placeholder:text-slate-600 transition-all" required>
+                        <button type="submit" class="p-2.5 bg-rose-500 hover:bg-rose-400 text-white rounded-xl transition-all shadow-lg shadow-rose-500/10">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- 任務列表渲染區域 -->
+                <div id="tasks-list" class="flex-1 space-y-2.5 overflow-y-auto max-h-[260px] pr-1 no-scrollbar">
+                    <!-- 動態渲染項目 -->
+                </div>
+
+                <!-- 無任務提示 -->
+                <div id="no-tasks-state" class="flex flex-col items-center justify-center py-8 text-center">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-950 flex items-center justify-center text-slate-600 border border-slate-800/60 mb-2">
+                        <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                    </div>
+                    <p class="text-xs text-slate-400 font-medium" id="no-task-msg">目前沒有任務，新增一項開始吧！</p>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- 底部版權資訊 -->
+        <footer class="text-center text-[11px] text-slate-600 mt-6 border-t border-slate-900 pt-4">
+            <p>© 2026 PomoFlow. <span id="footer-text">極簡而強大的番茄工作法實踐工具</span></p>
+        </footer>
+
+        <!-- 通知提示消息盒 -->
+        <div id="toast-container" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 pointer-events-none"></div>
+
+        <!-- ==================== 模態框：設定 (Settings Modal) ==================== -->
+        <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+            <!-- 遮罩層 -->
+            <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" onclick="toggleModal('settings-modal')"></div>
+            <!-- 內容盒 -->
+            <div class="relative bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-6 overflow-hidden shadow-2xl z-10">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="sliders-horizontal" class="w-5 h-5 text-rose-400"></i>
+                        <h3 class="font-bold text-white text-base" id="settings-title-txt">偏好設定</h3>
+                    </div>
+                    <button onclick="toggleModal('settings-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-4 text-xs md:text-sm max-h-[380px] overflow-y-auto pr-1 no-scrollbar">
+                    <!-- 時間設定 (分鐘) -->
+                    <div>
+                        <h4 class="font-semibold text-slate-300 mb-2.5" id="duration-setting-txt">自訂時間 (分鐘)</h4>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1" id="label-pomo">番茄鐘</label>
+                                <input type="number" id="input-pomo" min="1" max="120" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-rose-500/50">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1" id="label-short">短暫休息</label>
+                                <input type="number" id="input-short" min="1" max="60" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-rose-500/50">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1" id="label-long">長時間休息</label>
+                                <input type="number" id="input-long" min="1" max="60" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-rose-500/50">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 主題切換 (Theme Presets) -->
+                    <div>
+                        <h4 class="font-semibold text-slate-300 mb-2" id="theme-setting-txt">主題視覺配色</h4>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button onclick="setTheme('rose')" class="p-2 border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-medium rounded-xl text-xs transition-all">烈日紅</button>
+                            <button onclick="setTheme('blue')" class="p-2 border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 font-medium rounded-xl text-xs transition-all">深海藍</button>
+                            <button onclick="setTheme('emerald')" class="p-2 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-medium rounded-xl text-xs transition-all">森林綠</button>
+                            <button onclick="setTheme('amber')" class="p-2 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 font-medium rounded-xl text-xs transition-all">暖秋金</button>
+                        </div>
+                    </div>
+
+                    <!-- 聲音與提醒開關 -->
+                    <div class="space-y-3 pt-2 border-t border-slate-800/60">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h5 class="font-medium text-slate-300 text-xs" id="auto-start-pomo-txt">自動開始下個番茄鐘</h5>
+                                <p class="text-[10px] text-slate-500" id="auto-start-pomo-desc">完成休息後直接開始下一個計時</p>
+                            </div>
+                            <input type="checkbox" id="check-auto-pomo" class="w-4 h-4 text-rose-500 accent-rose-500 rounded border-slate-800 bg-slate-950">
+                        </div>
+                        
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h5 class="font-medium text-slate-300 text-xs" id="auto-start-break-txt">自動開始休息時間</h5>
+                                <p class="text-[10px] text-slate-500" id="auto-start-break-desc">番茄鐘完成後直接進入休息階段</p>
+                            </div>
+                            <input type="checkbox" id="check-auto-break" class="w-4 h-4 text-rose-500 accent-rose-500 rounded border-slate-800 bg-slate-950">
+                        </div>
+
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h5 class="font-medium text-slate-300 text-xs" id="ticking-sound-txt">時鐘滴答音效 (專注中)</h5>
+                                <p class="text-[10px] text-slate-500" id="ticking-sound-desc">在專注時撥放輕柔的秒針滴答聲</p>
+                            </div>
+                            <input type="checkbox" id="check-ticking" class="w-4 h-4 text-rose-500 accent-rose-500 rounded border-slate-800 bg-slate-950">
+                        </div>
+
+                        <!-- 警報音效選擇 -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1.5" id="alarm-sound-txt">結束提醒鈴聲</label>
+                            <select id="select-alarm" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-rose-500/50 text-xs">
+                                <option value="digital">電子合成警報 (Digital)</option>
+                                <option value="bell">清脆銅鈴音 (Crystal Bell)</option>
+                                <option value="gong">禪風銅鑼聲 (Zen Gong)</option>
+                                <option value="birds">森林晨鳥鳴 (Birds Chirping)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 儲存按鈕 -->
+                <div class="mt-6 flex gap-3">
+                    <button onclick="toggleModal('settings-modal')" class="flex-1 py-2.5 border border-slate-800 text-slate-400 hover:text-white rounded-xl font-medium transition-all" id="cancel-btn-txt">取消</button>
+                    <button onclick="saveSettings()" class="flex-1 py-2.5 bg-rose-500 hover:bg-rose-400 text-white rounded-xl font-bold transition-all shadow-lg shadow-rose-500/20" id="save-btn-txt">儲存設定</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 模態框：統計數據 (Stats Modal) ==================== -->
+        <div id="stats-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+            <!-- 遮罩層 -->
+            <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" onclick="toggleModal('stats-modal')"></div>
+            <!-- 內容盒 -->
+            <div class="relative bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-6 overflow-hidden shadow-2xl z-10">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="bar-chart-big" class="w-5 h-5 text-rose-400"></i>
+                        <h3 class="font-bold text-white text-base" id="stats-title-modal">專注數據統計</h3>
+                    </div>
+                    <button onclick="toggleModal('stats-modal')" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- 今日摘要卡片 -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800/60 text-center">
+                            <span class="block text-[10px] text-slate-500 font-bold uppercase tracking-wider" id="stats-total-time-lbl">總專注時長</span>
+                            <span id="stats-total-time" class="block text-2xl font-black text-rose-400 mt-1">0 分鐘</span>
+                        </div>
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800/60 text-center">
+                            <span class="block text-[10px] text-slate-500 font-bold uppercase tracking-wider" id="stats-completed-lbl">完成番茄鐘</span>
+                            <span id="stats-completed-count" class="block text-2xl font-black text-rose-400 mt-1">0 次</span>
+                        </div>
+                    </div>
+
+                    <!-- 歷史數據說明/模擬圖形 -->
+                    <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800/60">
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-xs font-bold text-slate-300" id="weekly-trends-lbl">每週專注趨勢</h4>
+                            <span class="text-[9px] text-slate-500" id="live-data-lbl">今日數據即時儲存</span>
+                        </div>
+                        <!-- 模擬柱狀圖 -->
+                        <div class="flex items-end justify-between h-24 gap-2 pt-2">
+                            <div class="flex-1 flex flex-col items-center gap-1">
+                                <div class="w-full bg-slate-800 rounded-md h-[10%]"></div>
+                                <span class="text-[9px] text-slate-500">一</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center gap-1">
+                                <div class="w-full bg-slate-800 rounded-md h-[25%]"></div>
+                                <span class="text-[9px] text-slate-500">二</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center gap-1">
+                                <div class="w-full bg-slate-800 rounded-md h-[15%]"></div>
+                                <span class="text-[9px] text-slate-500">三</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center gap-1">
+                                <div class="w-full bg-slate-800 rounded-md h-[40%]"></div>
+                                <span class="text-[9px] text-slate-500">四</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center gap-1">
+                                <div class="w-full bg-slate-800 rounded-md h-[30%]"></div>
+                                <span class="text-[9px] text-slate-500">五</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center gap-1">
+                                <div class="w-full bg-slate-800 rounded-md h-[50%]"></div>
+                                <span class="text-[9px] text-slate-500">六</span>
+                            </div>
+                            <div class="flex-1 flex flex-col items-center gap-1">
+                                <div id="stats-today-bar" class="w-full bg-rose-500 rounded-md h-[5%] transition-all duration-500"></div>
+                                <span class="text-[9px] text-rose-400 font-semibold">日</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <button onclick="resetStats()" class="w-full py-2.5 border border-dashed border-red-500/20 text-red-400 hover:bg-red-500/10 rounded-xl text-xs font-bold transition-all" id="reset-stats-btn-txt">
+                        清除所有紀錄重新統計
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ==================== JavaScript 音頻引擎與業務邏輯 ==================== -->
+    <script>
+        // ----------------- 多語言資源 (Multi-language packs) -----------------
+        const translations = {
+            zh: {
+                currentLangName: '繁體中文',
+                subtitle: '專注與時間管理',
+                modePomo: '番茄鐘',
+                modeShort: '短暫休息',
+                modeLong: '長時間休息',
+                statusFocus: '保持專注',
+                statusShort: '短暫休息中',
+                statusLong: '深層休息中',
+                startBtn: '開始專注',
+                pauseBtn: '暫停',
+                skipBtn: '跳過此階段',
+                tasksTitle: '今日工作清單',
+                clearCompleted: '清除已完成',
+                taskPlaceholder: '新增一個需要專注的任務...',
+                noTaskMsg: '目前沒有任務，新增一項開始吧！',
+                footerText: '極簡而強大的番茄工作法實踐工具',
+                settingsTitle: '偏好設定',
+                durationSetting: '自訂時間 (分鐘)',
+                labelPomo: '番茄鐘',
+                labelShort: '短暫休息',
+                labelLong: '長時間休息',
+                themeSetting: '主題視覺配色',
+                autoPomo: '自動開始下個番茄鐘',
+                autoPomoDesc: '完成休息後直接開始下一個計時',
+                autoBreak: '自動開始休息時間',
+                autoBreakDesc: '番茄鐘完成後直接進入休息階段',
+                tickingSound: '時鐘滴答音效 (專注中)',
+                tickingSoundDesc: '在專注時撥放輕柔的秒針滴答聲',
+                alarmSound: '結束提醒鈴聲',
+                cancel: '取消',
+                save: '儲存設定',
+                statsTitle: '專注數據統計',
+                statsTotalTimeLbl: '總專注時長',
+                statsCompletedLbl: '完成番茄鐘',
+                weeklyTrends: '每週專注趨勢',
+                liveData: '今日數據即時儲存',
+                resetStatsBtn: '清除所有紀錄重新統計',
+                activeTaskPre: '當前任務：',
+                activeTaskNone: '無',
+                toastPomoDone: '🎉 番茄鐘結束了！做得好！',
+                toastBreakDone: '⏰ 休息時間結束，該開始專注囉！',
+                toastConfigSaved: '⚙️ 設定已成功儲存！',
+                toastStatsReset: '🧹 統計紀錄已重設。',
+                toastTaskSelect: '🎯 已將任務設定為目前專注目標。'
+            },
+            id: {
+                currentLangName: 'Bahasa Indonesia',
+                subtitle: 'Fokus & Manajemen Waktu',
+                modePomo: 'Pomodoro',
+                modeShort: 'Short Break',
+                modeLong: 'Long Break',
+                statusFocus: 'Tetap Fokus',
+                statusShort: 'Istirahat Pendek',
+                statusLong: 'Istirahat Panjang',
+                startBtn: 'Mulai Fokus',
+                pauseBtn: 'Jeda',
+                skipBtn: 'Lewati Sesi Ini',
+                tasksTitle: 'Daftar Tugas Hari Ini',
+                clearCompleted: 'Hapus Selesai',
+                taskPlaceholder: 'Tambahkan tugas baru untuk difokuskan...',
+                noTaskMsg: 'Belum ada tugas, tambahkan satu untuk memulai!',
+                footerText: 'Alat Pomodoro minimalis yang kuat untuk produktivitas Anda',
+                settingsTitle: 'Pengaturan Preferensi',
+                durationSetting: 'Atur Durasi (Menit)',
+                labelPomo: 'Pomodoro',
+                labelShort: 'Short Break',
+                labelLong: 'Long Break',
+                themeSetting: 'Warna Tema Visual',
+                autoPomo: 'Mulai Otomatis Pomodoro',
+                autoPomoDesc: 'Memulai sesi fokus berikutnya secara otomatis',
+                autoBreak: 'Mulai Otomatis Istirahat',
+                autoBreakDesc: 'Memulai istirahat secara otomatis saat fokus selesai',
+                tickingSound: 'Efek Suara Tik-Tok (Saat Fokus)',
+                tickingSoundDesc: 'Memainkan suara detak jam yang lembut saat fokus',
+                alarmSound: 'Suara Alarm Selesai',
+                cancel: 'Batal',
+                save: 'Simpan',
+                statsTitle: 'Statistik Fokus',
+                statsTotalTimeLbl: 'Total Durasi Fokus',
+                statsCompletedLbl: 'Sesi Selesai',
+                weeklyTrends: 'Tren Fokus Mingguan',
+                liveData: 'Data hari ini disimpan secara lokal',
+                resetStatsBtn: 'Hapus Semua Riwayat & Setel Ulang',
+                activeTaskPre: 'Tugas aktif: ',
+                activeTaskNone: 'Tidak ada',
+                toastPomoDone: '🎉 Sesi Pomodoro selesai! Kerja bagus!',
+                toastBreakDone: '⏰ Waktu istirahat habis, mari mulai fokus!',
+                toastConfigSaved: '⚙️ Pengaturan berhasil disimpan!',
+                toastStatsReset: '🧹 Riwayat statistik berhasil disetel ulang.',
+                toastTaskSelect: '🎯 Tugas dipilih sebagai target fokus saat ini.'
+            },
+            en: {
+                currentLangName: 'English',
+                subtitle: 'Focus & Time Management',
+                modePomo: 'Pomodoro',
+                modeShort: 'Short Break',
+                modeLong: 'Long Break',
+                statusFocus: 'Keep Focusing',
+                statusShort: 'Short Break Time',
+                statusLong: 'Long Break Time',
+                startBtn: 'Start Focus',
+                pauseBtn: 'Pause',
+                skipBtn: 'Skip This Session',
+                tasksTitle: 'Today\'s Task List',
+                clearCompleted: 'Clear Completed',
+                taskPlaceholder: 'Add a new focus task...',
+                noTaskMsg: 'No tasks yet, add one to get started!',
+                footerText: 'Minimalist and powerful Pomodoro practice tool',
+                settingsTitle: 'Preferences Settings',
+                durationSetting: 'Customize Duration (Min)',
+                labelPomo: 'Pomodoro',
+                labelShort: 'Short Break',
+                labelLong: 'Long Break',
+                themeSetting: 'Theme Visual Accents',
+                autoPomo: 'Auto-start Next Pomodoro',
+                autoPomoDesc: 'Directly start next focus when break ends',
+                autoBreak: 'Auto-start Break Sessions',
+                autoBreakDesc: 'Directly start break when Pomodoro completes',
+                tickingSound: 'Tick-Tock Sound (While Focusing)',
+                tickingSoundDesc: 'Play gentle clock ticking sound during sessions',
+                alarmSound: 'Ending Alarm Ringtone',
+                cancel: 'Cancel',
+                save: 'Save Settings',
+                statsTitle: 'Focus Analytics',
+                statsTotalTimeLbl: 'Total Focus Time',
+                statsCompletedLbl: 'Sessions Completed',
+                weeklyTrends: 'Weekly Focus Trends',
+                liveData: 'Today\'s data is saved instantly',
+                resetStatsBtn: 'Reset All Analytical History',
+                activeTaskPre: 'Active Task: ',
+                activeTaskNone: 'None',
+                toastPomoDone: '🎉 Pomodoro completed! Excellent job!',
+                toastBreakDone: '⏰ Break is over, time to focus again!',
+                toastConfigSaved: '⚙️ Settings saved successfully!',
+                toastStatsReset: '🧹 Analytical history has been cleared.',
+                toastTaskSelect: '🎯 Task set as current focus target.'
+            }
+        };
+
+        let currentLangCode = 'zh'; // 預設使用繁體中文以符合系統要求
+
+        // ----------------- 音頻生成引擎 (Web Audio API Synthesizers) -----------------
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // 播放自製警報聲音 (不需要外部mp3檔案，完全動態生成)
+        function playSynthesizedAlarm(type) {
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const now = audioCtx.currentTime;
+
+                if (type === 'digital') {
+                    // 電子警報：交替高低音
+                    for (let i = 0; i < 4; i++) {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(i % 2 === 0 ? 880 : 660, now + (i * 0.25));
+                        gain.gain.setValueAtTime(0, now + (i * 0.25));
+                        gain.gain.linearRampToValueAtTime(0.3, now + (i * 0.25) + 0.05);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + (i * 0.25) + 0.2);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + (i * 0.25));
+                        osc.stop(now + (i * 0.25) + 0.24);
+                    }
+                } else if (type === 'bell') {
+                    // 清脆銅鈴
+                    const osc = audioCtx.createOscillator();
+                    const oscOvertone = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1200, now);
+                    oscOvertone.type = 'sine';
+                    oscOvertone.frequency.setValueAtTime(2400, now);
+
+                    gain.gain.setValueAtTime(0.5, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+
+                    osc.connect(gain);
+                    oscOvertone.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    osc.start(now);
+                    oscOvertone.start(now);
+                    osc.stop(now + 1.5);
+                    oscOvertone.stop(now + 1.5);
+                } else if (type === 'gong') {
+                    // 禪宗大鑼
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(110, now);
+                    osc.frequency.linearRampToValueAtTime(90, now + 2);
+
+                    gain.gain.setValueAtTime(0.6, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 2.5);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + 2.5);
+                } else if (type === 'birds') {
+                    // 森林鳥鳴（多個微小高頻調頻脈衝）
+                    for (let i = 0; i < 6; i++) {
+                        const delay = i * 0.3;
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(1500 + (Math.random() * 500), now + delay);
+                        osc.frequency.exponentialRampToValueAtTime(3000, now + delay + 0.15);
+
+                        gain.gain.setValueAtTime(0.15, now + delay);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.18);
+
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + delay);
+                        osc.stop(now + delay + 0.2);
+                    }
+                }
+            } catch (err) {
+                console.warn('Audio Synthesis failed', err);
+            }
+        }
+
+        // 播放秒針滴答聲 (Tick-tock)
+        function playTickingSound() {
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(800, now); // 輕微極高頻
+                
+                gain.gain.setValueAtTime(0.04, now); // 非常微弱
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                
+                osc.start(now);
+                osc.stop(now + 0.05);
+            } catch (err) {}
+        }
+
+
+        // ----------------- 計時器核心狀態與預設參數 -----------------
+        let timerConfig = {
+            pomodoro: 25, // 分鐘
+            shortBreak: 5,
+            longBreak: 15,
+            autoStartPomodoro: false,
+            autoStartBreak: false,
+            tickingSoundEnabled: true,
+            alarmSound: 'digital',
+            theme: 'rose'
+        };
+
+        let currentMode = 'pomodoro'; // 'pomodoro' | 'shortBreak' | 'longBreak'
+        let timerState = {
+            timeLeft: 25 * 60, // 剩餘秒數
+            totalDuration: 25 * 60, // 當前模式總秒數
+            isRunning: false,
+            intervalId: null
+        };
+
+        // 專注統計紀錄 (儲存於 localStorage)
+        let statistics = {
+            totalMinutes: 0,
+            completedSessions: 0,
+            history: []
+        };
+
+        // 任務管理陣列 (儲存於 localStorage)
+        let tasks = [];
+        let activeTaskId = null;
+
+
+        // ----------------- 初始化 -----------------
+        window.addEventListener('DOMContentLoaded', () => {
+            loadLocalStorageData();
+            applyLanguage();
+            switchMode('pomodoro', false); // 初始化設為番茄鐘
+            renderTasks();
+            lucide.createIcons(); // 渲染 Lucide 圖標
+
+            // 監聽點擊下拉選單外部以關閉它
+            document.addEventListener('click', (e) => {
+                const langBtn = document.getElementById('lang-btn');
+                const langMenu = document.getElementById('lang-menu');
+                if (langBtn && langMenu && !langBtn.contains(e.target) && !langMenu.contains(e.target)) {
+                    langMenu.classList.add('hidden');
+                }
+            });
+
+            // 語言選單切換開關
+            document.getElementById('lang-btn').addEventListener('click', () => {
+                document.getElementById('lang-menu').classList.toggle('hidden');
+            });
+        });
+
+
+        // ----------------- 本地儲存加載與儲存 -----------------
+        function loadLocalStorageData() {
+            // 加載設定
+            const savedConfig = localStorage.getItem('pomoflow_config_v1');
+            if (savedConfig) {
+                try {
+                    timerConfig = { ...timerConfig, ...JSON.parse(savedConfig) };
+                } catch(e) {}
+            }
+
+            // 加載統計
+            const savedStats = localStorage.getItem('pomoflow_stats_v1');
+            if (savedStats) {
+                try {
+                    statistics = { ...statistics, ...JSON.parse(savedStats) };
+                } catch(e) {}
+            }
+
+            // 加載任務
+            const savedTasks = localStorage.getItem('pomoflow_tasks_v1');
+            if (savedTasks) {
+                try {
+                    tasks = JSON.parse(savedTasks);
+                } catch(e) {}
+            }
+
+            // 套用主控端設定
+            setTheme(timerConfig.theme, false);
+            updateStatsUI();
+        }
+
+        function saveConfigToStorage() {
+            localStorage.setItem('pomoflow_config_v1', JSON.stringify(timerConfig));
+        }
+
+        function saveStatsToStorage() {
+            localStorage.setItem('pomoflow_stats_v1', JSON.stringify(statistics));
+            updateStatsUI();
+        }
+
+        function saveTasksToStorage() {
+            localStorage.setItem('pomoflow_tasks_v1', JSON.stringify(tasks));
+        }
+
+
+        // ----------------- 語言管理機制 -----------------
+        function setLanguage(lang) {
+            currentLangCode = lang;
+            document.getElementById('lang-menu').classList.add('hidden');
+            applyLanguage();
+            showToast(translations[lang].toastConfigSaved);
+        }
+
+        function applyLanguage() {
+            const dict = translations[currentLangCode];
+            
+            // 更新目前語言顯示
+            document.getElementById('current-lang').innerText = dict.currentLangName;
+            
+            // 更新通用文字
+            document.getElementById('subtitle-txt').innerText = dict.subtitle;
+            document.getElementById('btn-pomodoro').innerText = dict.modePomo;
+            document.getElementById('btn-shortBreak').innerText = dict.modeShort;
+            document.getElementById('btn-longBreak').innerText = dict.modeLong;
+            
+            // 計時按鈕與狀態
+            updateTimerDisplay(); 
+            updateTimerStatusText();
+            
+            // 任務清單語系更新
+            document.getElementById('tasks-title-txt').innerText = dict.tasksTitle;
+            document.getElementById('clear-completed-txt').innerText = dict.clearCompleted;
+            document.getElementById('task-input').placeholder = dict.taskPlaceholder;
+            document.getElementById('no-task-msg').innerText = dict.noTaskMsg;
+            document.getElementById('footer-text').innerText = dict.footerText;
+            
+            // 設定模態框語系更新
+            document.getElementById('settings-title-txt').innerText = dict.settingsTitle;
+            document.getElementById('duration-setting-txt').innerText = dict.durationSetting;
+            document.getElementById('label-pomo').innerText = dict.labelPomo;
+            document.getElementById('label-short').innerText = dict.labelShort;
+            document.getElementById('label-long').innerText = dict.labelLong;
+            document.getElementById('theme-setting-txt').innerText = dict.themeSetting;
+            document.getElementById('auto-start-pomo-txt').innerText = dict.autoPomo;
+            document.getElementById('auto-start-pomo-desc').innerText = dict.autoPomoDesc;
+            document.getElementById('auto-start-break-txt').innerText = dict.autoBreak;
+            document.getElementById('auto-start-break-desc').innerText = dict.autoBreakDesc;
+            document.getElementById('ticking-sound-txt').innerText = dict.tickingSound;
+            document.getElementById('ticking-sound-desc').innerText = dict.tickingSoundDesc;
+            document.getElementById('alarm-sound-txt').innerText = dict.alarmSound;
+            document.getElementById('cancel-btn-txt').innerText = dict.cancel;
+            document.getElementById('save-btn-txt').innerText = dict.save;
+            
+            // 統計數據語系更新
+            document.getElementById('stats-title-modal').innerText = dict.statsTitle;
+            document.getElementById('stats-total-time-lbl').innerText = dict.statsTotalTimeLbl;
+            document.getElementById('stats-completed-lbl').innerText = dict.statsCompletedLbl;
+            document.getElementById('weekly-trends-lbl').innerText = dict.weeklyTrends;
+            document.getElementById('live-data-lbl').innerText = dict.liveData;
+            document.getElementById('reset-stats-btn-txt').innerText = dict.resetStatsBtn;
+
+            updateActiveTaskWidget();
+        }
+
+
+        // ----------------- 主題配置設定 (Themes Switcher) -----------------
+        const themePresets = {
+            rose: {
+                primary: 'text-rose-500',
+                glow1: 'bg-rose-500/10',
+                glow2: 'bg-orange-500/5',
+                btnBg: 'bg-rose-500',
+                btnHover: 'hover:bg-rose-400',
+                btnShadow: 'shadow-rose-500/20',
+                accentText: 'text-rose-400',
+                logoIconBg: 'bg-rose-500/20',
+                logoIconText: 'text-rose-400'
+            },
+            blue: {
+                primary: 'text-cyan-500',
+                glow1: 'bg-cyan-500/10',
+                glow2: 'bg-indigo-500/5',
+                btnBg: 'bg-cyan-500',
+                btnHover: 'hover:bg-cyan-400',
+                btnShadow: 'shadow-cyan-500/20',
+                accentText: 'text-cyan-400',
+                logoIconBg: 'bg-cyan-500/20',
+                logoIconText: 'text-cyan-400'
+            },
+            emerald: {
+                primary: 'text-emerald-500',
+                glow1: 'bg-emerald-500/10',
+                glow2: 'bg-teal-500/5',
+                btnBg: 'bg-emerald-500',
+                btnHover: 'hover:bg-emerald-400',
+                btnShadow: 'shadow-emerald-500/20',
+                accentText: 'text-emerald-400',
+                logoIconBg: 'bg-emerald-500/20',
+                logoIconText: 'text-emerald-400'
+            },
+            amber: {
+                primary: 'text-amber-500',
+                glow1: 'bg-amber-500/10',
+                glow2: 'bg-yellow-500/5',
+                btnBg: 'bg-amber-500',
+                btnHover: 'hover:bg-amber-400',
+                btnShadow: 'shadow-amber-500/20',
+                accentText: 'text-amber-400',
+                logoIconBg: 'bg-amber-500/20',
+                logoIconText: 'text-amber-400'
+            }
+        };
+
+        function setTheme(themeName, triggerNotice = true) {
+            timerConfig.theme = themeName;
+            saveConfigToStorage();
+
+            const p = themePresets[themeName] || themePresets.rose;
+
+            // 更新背景光暈
+            const g1 = document.getElementById('bg-glow-1');
+            const g2 = document.getElementById('bg-glow-2');
+            g1.className = `absolute -top-[40%] -left-[20%] w-[80%] h-[80%] rounded-full ${p.glow1} blur-[120px] transition-all duration-1000`;
+            g2.className = `absolute -bottom-[40%] -right-[20%] w-[80%] h-[80%] rounded-full ${p.glow2} blur-[120px] transition-all duration-1000`;
+
+            // 更新圓形進度條顏色與發光強度
+            const bar = document.getElementById('progress-bar');
+            bar.className = `transition-all duration-500 ${p.primary} drop-shadow-[0_0_8px_rgba(244,63,94,0.3)]`;
+            if (themeName === 'blue') bar.className = `transition-all duration-500 ${p.primary} drop-shadow-[0_0_8px_rgba(6,182,212,0.3)]`;
+            if (themeName === 'emerald') bar.className = `transition-all duration-500 ${p.primary} drop-shadow-[0_0_8px_rgba(16,185,129,0.3)]`;
+            if (themeName === 'amber') bar.className = `transition-all duration-500 ${p.primary} drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]`;
+
+            // 更新主按鈕配色
+            updateControlButtonsStyle();
+
+            // 更新頂部Logo背景與配色
+            const logoBg = document.getElementById('logo-icon-container');
+            logoBg.className = `p-2 ${p.logoIconBg} ${p.logoIconText} rounded-xl transition-all duration-500`;
+
+            // 重新更新當前時間和文字狀態的主題色
+            updateTimerStatusText();
+        }
+
+        // 更新各個控制按鈕的樣式 class
+        function updateControlButtonsStyle() {
+            const p = themePresets[timerConfig.theme] || themePresets.rose;
+            const startBtn = document.getElementById('start-btn');
+            
+            // 按鈕動態調配 class
+            startBtn.className = `px-8 py-4 ${p.btnBg} ${p.btnHover} text-white font-bold rounded-2xl shadow-xl ${p.btnShadow} flex items-center gap-3 transition-all transform hover:-translate-y-0.5 active:translate-y-0`;
+
+            // 選取當中的 Tab 啟動樣式
+            const tabBtnPomo = document.getElementById('btn-pomodoro');
+            const tabBtnShort = document.getElementById('btn-shortBreak');
+            const tabBtnLong = document.getElementById('btn-longBreak');
+
+            [tabBtnPomo, tabBtnShort, tabBtnLong].forEach(btn => {
+                btn.className = "flex-1 py-2.5 text-xs md:text-sm font-semibold rounded-xl text-slate-400 hover:text-white transition-all duration-300";
+            });
+
+            const activeTabId = `btn-${currentMode}`;
+            const activeTab = document.getElementById(activeTabId);
+            if (activeTab) {
+                activeTab.className = `flex-1 py-2.5 text-xs md:text-sm font-semibold rounded-xl transition-all duration-300 ${p.btnBg} text-white shadow-lg ${p.btnShadow}`;
+            }
+        }
+
+
+        // ----------------- 模態框操作開關 (Modal Controls) -----------------
+        function toggleModal(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            
+            modal.classList.toggle('hidden');
+
+            if (!modal.classList.contains('hidden')) {
+                // 如果開啟的是設定模態框，則填充數據
+                if (id === 'settings-modal') {
+                    document.getElementById('input-pomo').value = timerConfig.pomodoro;
+                    document.getElementById('input-short').value = timerConfig.shortBreak;
+                    document.getElementById('input-long').value = timerConfig.longBreak;
+                    document.getElementById('check-auto-pomo').checked = timerConfig.autoStartPomodoro;
+                    document.getElementById('check-auto-break').checked = timerConfig.autoStartBreak;
+                    document.getElementById('check-ticking').checked = timerConfig.tickingSoundEnabled;
+                    document.getElementById('select-alarm').value = timerConfig.alarmSound;
+                }
+            }
+        }
+
+        // 儲存使用者自訂設定
+        function saveSettings() {
+            const pVal = parseInt(document.getElementById('input-pomo').value) || 25;
+            const sVal = parseInt(document.getElementById('input-short').value) || 5;
+            const lVal = parseInt(document.getElementById('input-long').value) || 15;
+
+            timerConfig.pomodoro = Math.max(1, Math.min(120, pVal));
+            timerConfig.shortBreak = Math.max(1, Math.min(60, sVal));
+            timerConfig.longBreak = Math.max(1, Math.min(60, lVal));
+            timerConfig.autoStartPomodoro = document.getElementById('check-auto-pomo').checked;
+            timerConfig.autoStartBreak = document.getElementById('check-auto-break').checked;
+            timerConfig.tickingSoundEnabled = document.getElementById('check-ticking').checked;
+            timerConfig.alarmSound = document.getElementById('select-alarm').value;
+
+            saveConfigToStorage();
+            toggleModal('settings-modal');
+
+            // 如果沒有在計時，直接刷新倒數時間
+            if (!timerState.isRunning) {
+                switchMode(currentMode, false);
+            }
+
+            showToast(translations[currentLangCode].toastConfigSaved);
+        }
+
+
+        // ----------------- 計時器主邏輯機制 (Timer Core Engines) -----------------
+        
+        // 切換主要的三種模式
+        function switchMode(mode, stopCurrent = true) {
+            currentMode = mode;
+
+            if (stopCurrent && timerState.isRunning) {
+                pauseTimer();
+            }
+
+            // 更新模式所屬時間長度
+            let durationMinutes = timerConfig.pomodoro;
+            if (mode === 'shortBreak') durationMinutes = timerConfig.shortBreak;
+            if (mode === 'longBreak') durationMinutes = timerConfig.longBreak;
+
+            timerState.totalDuration = durationMinutes * 60;
+            timerState.timeLeft = timerState.totalDuration;
+
+            // 更新按鈕聚焦視覺
+            updateControlButtonsStyle();
+            updateTimerDisplay();
+            updateTimerStatusText();
+            updateProgressCircle(true); // 重置圓圈
+        }
+
+        // 計時器啟動/暫停總開關
+        function toggleTimer() {
+            if (timerState.isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        }
+
+        function startTimer() {
+            if (timerState.isRunning) return;
+
+            // 如果 AudioContext 被瀏覽器政策掛起，進行解鎖
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            timerState.isRunning = true;
+            
+            // 更新按鈕UI
+            document.getElementById('start-text').innerText = translations[currentLangCode].pauseBtn;
+            document.getElementById('start-icon').setAttribute('data-lucide', 'pause');
+            lucide.createIcons();
+
+            // 定時迴圈
+            timerState.intervalId = setInterval(() => {
+                timerState.timeLeft--;
+                
+                // 檢查是否需要播放秒針滴答音效
+                if (timerConfig.tickingSoundEnabled && currentMode === 'pomodoro') {
+                    playTickingSound();
+                }
+
+                updateTimerDisplay();
+                updateProgressCircle();
+
+                // 當倒數完成時
+                if (timerState.timeLeft <= 0) {
+                    handleTimerComplete();
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            if (!timerState.isRunning) return;
+
+            timerState.isRunning = false;
+            clearInterval(timerState.intervalId);
+            timerState.intervalId = null;
+
+            // 更新按鈕UI
+            document.getElementById('start-text').innerText = translations[currentLangCode].startBtn;
+            document.getElementById('start-icon').setAttribute('data-lucide', 'play');
+            lucide.createIcons();
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            switchMode(currentMode, false);
+        }
+
+        function skipTimer() {
+            pauseTimer();
+            // 切換邏輯：若為番茄鐘則進入短暫休息，否則切為番茄鐘
+            if (currentMode === 'pomodoro') {
+                switchMode('shortBreak', false);
+            } else {
+                switchMode('pomodoro', false);
+            }
+        }
+
+        // 核心：倒數完成觸發動作
+        function handleTimerComplete() {
+            pauseTimer();
+            
+            // 播放設定好的音效
+            playSynthesizedAlarm(timerConfig.alarmSound);
+
+            if (currentMode === 'pomodoro') {
+                // 專注完成，累計統計資料
+                statistics.totalMinutes += timerConfig.pomodoro;
+                statistics.completedSessions += 1;
+                saveStatsToStorage();
+
+                // 如果有選定中的活動任務，也增加該任務的番茄數
+                if (activeTaskId !== null) {
+                    const taskIndex = tasks.findIndex(t => t.id === activeTaskId);
+                    if (taskIndex !== -1) {
+                        tasks[taskIndex].completedPomos += 1;
+                        saveTasksToStorage();
+                        renderTasks();
+                    }
+                }
+
+                showToast(translations[currentLangCode].toastPomoDone);
+
+                // 自動切換策略
+                if (timerConfig.autoStartBreak) {
+                    setTimeout(() => {
+                        switchMode('shortBreak', false);
+                        startTimer();
+                    }, 1500);
+                } else {
+                    switchMode('shortBreak', false);
+                }
+
+            } else {
+                // 休息模式結束
+                showToast(translations[currentLangCode].toastBreakDone);
+
+                if (timerConfig.autoStartPomodoro) {
+                    setTimeout(() => {
+                        switchMode('pomodoro', false);
+                        startTimer();
+                    }, 1500);
+                } else {
+                    switchMode('pomodoro', false);
+                }
+            }
+        }
+
+
+        // ----------------- UI 畫面刷新元件 (UI Rendering Engines) -----------------
+        
+        // 數字顯示格式化
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timerState.timeLeft / 60);
+            const seconds = timerState.timeLeft % 60;
+            const displayStr = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            
+            document.getElementById('timer-display').innerText = displayStr;
+            
+            // 網頁分頁標籤動態呈現時間與模式
+            const modeIcon = currentMode === 'pomodoro' ? '🎯' : '☕';
+            document.title = `${modeIcon} ${displayStr} | PomoFlow`;
+        }
+
+        // 下方專注模式副標題文字更新
+        function updateTimerStatusText() {
+            const dict = translations[currentLangCode];
+            const statusLabel = document.getElementById('timer-status-text');
+            const p = themePresets[timerConfig.theme] || themePresets.rose;
+
+            statusLabel.className = `text-[11px] md:text-xs font-semibold tracking-widest uppercase mt-2 ${p.accentText}`;
+
+            if (currentMode === 'pomodoro') {
+                statusLabel.innerText = dict.statusFocus;
+            } else if (currentMode === 'shortBreak') {
+                statusLabel.innerText = dict.statusShort;
+            } else {
+                statusLabel.innerText = dict.statusLong;
+            }
+        }
+
+        // 圓形進度條百分比縮放
+        function updateProgressCircle(isReset = false) {
+            const bar = document.getElementById('progress-bar');
+            const radius = 120;
+            const circumference = 2 * Math.PI * radius; // 約 753.98
+
+            if (isReset) {
+                bar.style.strokeDashoffset = 0;
+                return;
+            }
+
+            const percent = timerState.timeLeft / timerState.totalDuration;
+            const offset = circumference * (1 - percent);
+            bar.style.strokeDashoffset = offset;
+        }
+
+
+        // ----------------- 專注任務清單模組 (To-Do List Module) -----------------
+        
+        // 提交新增任務
+        function addTask(event) {
+            event.preventDefault();
+            const input = document.getElementById('task-input');
+            const title = input.value.trim();
+            if (!title) return;
+
+            const newTask = {
+                id: Date.now(),
+                title: title,
+                completed: false,
+                completedPomos: 0
+            };
+
+            tasks.push(newTask);
+            saveTasksToStorage();
+            
+            // 如果只有一項任務，自動設定為預設啟用目標
+            if (tasks.length === 1) {
+                activeTaskId = newTask.id;
+            }
+
+            input.value = '';
+            renderTasks();
+            updateActiveTaskWidget();
+        }
+
+        // 渲染任務清單
+        function renderTasks() {
+            const listContainer = document.getElementById('tasks-list');
+            const noTaskState = document.getElementById('no-tasks-state');
+            
+            listContainer.innerHTML = '';
+
+            if (tasks.length === 0) {
+                noTaskState.classList.remove('hidden');
+                activeTaskId = null;
+                updateActiveTaskWidget();
+                return;
+            } else {
+                noTaskState.classList.add('hidden');
+            }
+
+            tasks.forEach(task => {
+                const isSelected = task.id === activeTaskId;
+                const p = themePresets[timerConfig.theme] || themePresets.rose;
+
+                const item = document.createElement('div');
+                // 活動中的項目外框高亮
+                item.className = `flex items-center justify-between p-3 rounded-2xl border transition-all duration-300 ${
+                    isSelected 
+                        ? 'bg-slate-900 border-rose-500/40 shadow-md shadow-rose-500/5' 
+                        : 'bg-slate-950/40 border-slate-850 hover:border-slate-800'
+                }`;
+                
+                if (isSelected && timerConfig.theme === 'blue') item.className = 'flex items-center justify-between p-3 rounded-2xl border transition-all duration-300 bg-slate-900 border-cyan-500/40 shadow-md shadow-cyan-500/5';
+                if (isSelected && timerConfig.theme === 'emerald') item.className = 'flex items-center justify-between p-3 rounded-2xl border transition-all duration-300 bg-slate-900 border-emerald-500/40 shadow-md shadow-emerald-500/5';
+                if (isSelected && timerConfig.theme === 'amber') item.className = 'flex items-center justify-between p-3 rounded-2xl border transition-all duration-300 bg-slate-900 border-amber-500/40 shadow-md shadow-amber-500/5';
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 flex-1 min-w-0" onclick="selectTask(${task.id})">
+                        <!-- 完成勾選狀態 -->
+                        <button onclick="toggleTaskComplete(${task.id}, event)" class="flex-shrink-0 w-5 h-5 rounded-lg border flex items-center justify-center transition-colors ${
+                            task.completed 
+                                ? 'bg-emerald-500 border-emerald-500 text-slate-950' 
+                                : 'border-slate-700 hover:border-slate-500 text-transparent'
+                        }">
+                            <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
+                        </button>
+
+                        <!-- 任務文字與完成番茄顆數 -->
+                        <div class="flex flex-col min-w-0">
+                            <span class="text-xs md:text-sm font-medium truncate cursor-pointer ${task.completed ? 'line-through text-slate-500' : 'text-slate-200'}">
+                                ${task.title}
+                            </span>
+                            <div class="flex items-center gap-1 mt-0.5">
+                                <span class="text-[9px] text-slate-500">已專注</span>
+                                <span class="text-[10px] font-bold ${p.accentText}">${task.completedPomos}</span>
+                                <span class="text-[9px] text-slate-500">個番茄</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 操作按鈕組 -->
+                    <div class="flex items-center gap-1.5 ml-2">
+                        <!-- 設定目標按鈕 -->
+                        <button onclick="selectTask(${task.id})" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 transition-colors" title="設定為當前專注目標">
+                            <i data-lucide="target" class="w-4 h-4 ${isSelected ? p.accentText : ''}"></i>
+                        </button>
+                        <!-- 刪除按鈕 -->
+                        <button onclick="deleteTask(${task.id}, event)" class="p-1.5 rounded-lg text-slate-600 hover:text-red-400 transition-colors">
+                            <i data-lucide="trash" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+
+                listContainer.appendChild(item);
+            });
+
+            lucide.createIcons();
+        }
+
+        // 切換完成狀態
+        function toggleTaskComplete(id, event) {
+            if (event) event.stopPropagation();
+            const index = tasks.findIndex(t => t.id === id);
+            if (index !== -1) {
+                tasks[index].completed = !tasks[index].completed;
+                saveTasksToStorage();
+                renderTasks();
+            }
+        }
+
+        // 點擊選擇該任務為主要專注對象
+        function selectTask(id) {
+            activeTaskId = id;
+            renderTasks();
+            updateActiveTaskWidget();
+            showToast(translations[currentLangCode].toastTaskSelect);
+        }
+
+        // 刪除個別任務
+        function deleteTask(id, event) {
+            if (event) event.stopPropagation();
+            tasks = tasks.filter(t => t.id !== id);
+            if (activeTaskId === id) {
+                activeTaskId = tasks.length > 0 ? tasks[0].id : null;
+            }
+            saveTasksToStorage();
+            renderTasks();
+            updateActiveTaskWidget();
+        }
+
+        // 快速清除所有已完成的任務
+        function clearCompletedTasks() {
+            tasks = tasks.filter(t => !t.completed);
+            if (tasks.findIndex(t => t.id === activeTaskId) === -1) {
+                activeTaskId = tasks.length > 0 ? tasks[0].id : null;
+            }
+            saveTasksToStorage();
+            renderTasks();
+            updateActiveTaskWidget();
+        }
+
+        // 計時器本體上方的任務快速預覽小條
+        function updateActiveTaskWidget() {
+            const widget = document.getElementById('active-task-display');
+            const nameSpan = document.getElementById('active-task-name');
+            const dict = translations[currentLangCode];
+
+            if (activeTaskId === null || tasks.length === 0) {
+                widget.classList.add('hidden');
+                nameSpan.innerText = dict.activeTaskNone;
+                return;
+            }
+
+            const currentActive = tasks.find(t => t.id === activeTaskId);
+            if (currentActive) {
+                widget.classList.remove('hidden');
+                nameSpan.innerText = currentActive.title;
+            } else {
+                widget.classList.add('hidden');
+            }
+        }
+
+
+        // ----------------- 專注數據統計 (Analytical Module) -----------------
+        function updateStatsUI() {
+            document.getElementById('stats-total-time').innerText = `${statistics.totalMinutes} ${currentLangCode === 'zh' ? '分鐘' : currentLangCode === 'id' ? 'Menit' : 'Min'}`;
+            document.getElementById('stats-completed-count').innerText = `${statistics.completedSessions} ${currentLangCode === 'zh' ? '次' : currentLangCode === 'id' ? 'Sesi' : 'Times'}`;
+
+            // 動態映射今天高度柱狀圖 (模擬最大目標 120 分鐘為100%高)
+            const heightPercent = Math.min(100, Math.max(5, (statistics.totalMinutes / 120) * 100));
+            document.getElementById('stats-today-bar').style.height = `${heightPercent}%`;
+        }
+
+        // 清除歷史數據
+        function resetStats() {
+            statistics = {
+                totalMinutes: 0,
+                completedSessions: 0,
+                history: []
+            };
+            saveStatsToStorage();
+            showToast(translations[currentLangCode].toastStatsReset);
+        }
+
+
+        // ----------------- 自訂精美 Toast 通知消息盒 -----------------
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            // 構建精美毛玻璃效果 Toast
+            toast.className = "mb-3 px-5 py-3 bg-slate-900/90 border border-slate-800 text-slate-100 text-xs md:text-sm font-semibold rounded-2xl shadow-2xl flex items-center gap-2 backdrop-blur-md opacity-0 transform translate-y-4 transition-all duration-300 pointer-events-auto";
+            toast.innerHTML = `<span>${message}</span>`;
+            
+            container.appendChild(toast);
+
+            // 動態滑入
+            setTimeout(() => {
+                toast.classList.remove('opacity-0', 'translate-y-4');
+                toast.classList.add('opacity-100', 'translate-y-0');
+            }, 50);
+
+            // 三秒後自動滑出並銷毀
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 3000);
+        }
+
+    </script>
+</body>
+</html>
